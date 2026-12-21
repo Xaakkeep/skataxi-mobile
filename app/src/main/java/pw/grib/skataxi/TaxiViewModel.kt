@@ -129,7 +129,7 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadSchedule(silent: Boolean = false) {
         if (!silent) uiState = uiState.copy(isLoading = true, errorMessage = null)
         api.getSchedule(uiState.selectedDate).onSuccess { resp ->
-            checkRideNotifications(resp)
+
             uiState = uiState.copy(
                 isLoading = false,
                 schedule = resp,
@@ -141,40 +141,6 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
                 errorMessage = "Ошибка загрузки: ${err.message}"
             )
         }
-    }
-
-    private fun checkRideNotifications(resp: ScheduleResponse) {
-        val myEmpId = uiState.prefs.employeeId
-        val myToken = uiState.prefs.deviceToken
-
-        for (shift in resp.shifts) {
-            for (slot in shift.slots) {
-                val iAmBookedHere = slot.bookings.any { b ->
-                    (myEmpId != null && b.employeeId == myEmpId) || b.deviceToken == myToken
-                }
-                for (v in slot.vehicles) {
-                    val prevStatus = knownVehicleStates[v.id]
-                    if (initialLoadDone && iAmBookedHere) {
-                        if (prevStatus == null) {
-                            notifier.showRideNotification(
-                                notificationId = v.id * 10 + 1,
-                                title = "🚗 Назначена машина",
-                                text = "${v.title} ${v.details}".trim() + " (${slot.departureTime} ${slot.direction})"
-                            )
-                        } else if (prevStatus != "arrived" && v.status == "arrived") {
-                            val place = v.parkingNote.ifBlank { "На посадке" }
-                            notifier.showRideNotification(
-                                notificationId = v.id * 10 + 2,
-                                title = "📍 Водитель на месте!",
-                                text = "${v.title} · $place (${slot.departureTime} ${slot.direction})"
-                            )
-                        }
-                    }
-                    knownVehicleStates[v.id] = v.status
-                }
-            }
-        }
-        initialLoadDone = true
     }
 
     fun getLockReason(shiftGroup: String): String? {
