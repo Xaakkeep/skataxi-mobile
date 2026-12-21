@@ -24,7 +24,6 @@ data class AppUpdateInfo(
 object AppUpdater {
     private const val GITHUB_OWNER = "Xaakkeep"
     private const val GITHUB_REPO = "skataxi-mobile" // <-- укажи точное имя приватного Android-репозитория
-    private val GITHUB_TOKEN = BuildConfig.GITHUB_TOKEN
 
     fun getCurrentVersionName(context: Context): String {
         return try {
@@ -65,9 +64,7 @@ object AppUpdater {
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "SKATaxi-Mobile-Updater")
-                    if (GITHUB_TOKEN.isNotBlank()) {
-                        setRequestProperty("Authorization", "Bearer $GITHUB_TOKEN")
-                    }
+
                     connectTimeout = 5000
                     readTimeout = 8000
                 }
