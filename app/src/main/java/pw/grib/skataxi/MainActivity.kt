@@ -302,6 +302,20 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                         .background(if (state.wsOnline) p.green else p.red)
                 )
             }
+
+            state.updateInfo?.let { upd ->
+                val pillText = if (state.downloadProgress != null) {
+                    "⏳ ${state.downloadProgress}%"
+                } else {
+                    "🚀 v${upd.versionName}"
+                }
+                SkaPillButton(
+                    text = pillText,
+                    accentColor = p.green,
+                    onClick = { vm.openUpdateDialog() }
+                )
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SkaPillButton(text = "📖 Правила", onClick = { vm.openRulesDialog() })
                 SkaPillButton(
@@ -462,6 +476,38 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
         }
     }
 // ===== ДИАЛОГИ =====
+    if (state.showUpdateDialog && state.updateInfo != null) {
+        val upd = state.updateInfo
+        AlertDialog(
+            containerColor = p.card,
+            onDismissRequest = { if (state.downloadProgress == null) vm.closeUpdateDialog() },
+            title = { Text("🚀 Доступна версия ${upd.versionName}", color = p.text, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(upd.changelog, color = p.muted, fontSize = 13.sp)
+                    if (state.downloadProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { state.downloadProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = p.green
+                        )
+                        Text("Скачивание: ${state.downloadProgress}%", color = p.green, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                if (state.downloadProgress == null) {
+                    SkaPrimaryButton(text = "Обновить", onClick = { vm.installUpdate() })
+                }
+            },
+            dismissButton = {
+                if (state.downloadProgress == null) {
+                    TextButton(onClick = { vm.closeUpdateDialog() }) { Text("Позже", color = p.muted) }
+                }
+            }
+        )
+    }
+
     if (state.showNameDialog) {
         var nameVal by remember { mutableStateOf(state.prefs.userName) }
         var pinVal by remember { mutableStateOf(state.prefs.employeePin) }

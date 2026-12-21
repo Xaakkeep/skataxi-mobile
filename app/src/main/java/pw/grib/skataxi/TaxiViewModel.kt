@@ -24,7 +24,12 @@ data class TaxiUiState(
     val session: AuthSession? = null,
     val showNameDialog: Boolean = false,
     val showPinDialog: Boolean = false,
-    val showRulesDialog: Boolean = false
+    val showRulesDialog: Boolean = false,
+
+    val updateInfo: AppUpdateInfo? = null,
+    val showUpdateDialog: Boolean = false,
+    val downloadProgress: Int? = null
+
 )
 
 class TaxiViewModel(app: Application) : AndroidViewModel(app) {
@@ -56,6 +61,11 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             loadSchedule()
+            AppUpdater.checkUpdate(app).onSuccess { info ->
+                if (info.hasUpdate) {
+                    uiState = uiState.copy(updateInfo = info)
+                }
+            }
             startWebSocket()
         }
     }
@@ -397,4 +407,35 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
             if (code == 201) uiState = uiState.copy(toastMessage = "Неявка зафиксирована в журнале")
         }
     }
+
+    fun openUpdateDialog() {
+        uiState = uiState.copy(showUpdateDialog = true)
+    }
+
+    fun closeUpdateDialog() {
+        uiState = uiState.copy(showUpdateDialog = false)
+    }
+
+    fun installUpdate() {
+        val info = uiState.updateInfo ?: return
+        viewModelScope.launch {
+            uiState = uiState.copy(downloadProgress = 0)
+            val res = AppUpdater.downloadAndInstallApk(getApplication(), info.apkDownloadUrl) { pct ->
+                uiState = uiState.copy(downloadProgress = pct)
+            }
+            res.onSuccess { msg ->
+                uiState = uiState.copy(
+                    downloadProgress = null,
+                    showUpdateDialog = false,
+                    toastMessage = msg
+                )
+            }.onFailure { err ->
+                uiState = uiState.copy(
+                    downloadProgress = null,
+                    toastMessage = err.message
+                )
+            }
+        }
+    }
+
 }
