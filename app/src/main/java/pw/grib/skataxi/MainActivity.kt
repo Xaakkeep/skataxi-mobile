@@ -38,6 +38,10 @@ import java.util.Locale
 import android.graphics.Color as AndroidColor
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+
 
 
 private val SHIFT_TITLES = mapOf(
@@ -518,8 +522,20 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Укажите вашу Фамилию и персональный PIN-код:", color = p.muted, fontSize = 13.sp)
-                    OutlinedTextField(value = nameVal, onValueChange = { nameVal = it }, label = { Text("Фамилия И. О.") }, singleLine = true)
-                    OutlinedTextField(value = pinVal, onValueChange = { pinVal = it }, label = { Text("PIN-код (от 4 цифр)") }, singleLine = true)
+                    OutlinedTextField(
+                        value = nameVal,
+                        onValueChange = { nameVal = it },
+                        label = { Text("Фамилия") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
+                    )
+                    OutlinedTextField(
+                        value = pinVal,
+                        onValueChange = { pinVal = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("PIN-код (от 4 цифр)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
                 }
             },
             confirmButton = {
@@ -535,6 +551,7 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
             }
         )
     }
+
     if (state.showPinDialog) {
         var staffPin by remember { mutableStateOf("") }
         AlertDialog(
@@ -542,7 +559,13 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
             onDismissRequest = { vm.closePinDialog() },
             title = { Text("Вход для водителей и ресепшена", color = p.text, fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(value = staffPin, onValueChange = { staffPin = it }, label = { Text("Рабочий PIN") }, singleLine = true)
+                OutlinedTextField(
+                    value = staffPin,
+                    onValueChange = { staffPin = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Рабочий PIN") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
             },
             confirmButton = {
                 SkaPrimaryButton(text = "Войти", onClick = { if (staffPin.isNotBlank()) vm.loginStaff(staffPin) })
@@ -578,7 +601,13 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
             onDismissRequest = { bookSlotTarget = null },
             title = { Text("Вписать сотрудника", color = p.text, fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(value = empName, onValueChange = { empName = it }, label = { Text("Фамилия сотрудника") }, singleLine = true)
+                OutlinedTextField(
+                    value = empName,
+                    onValueChange = { empName = it },
+                    label = { Text("Фамилия сотрудника") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
+                )
             },
             confirmButton = {
                 SkaPrimaryButton(
