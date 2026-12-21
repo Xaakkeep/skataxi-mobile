@@ -406,7 +406,11 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
         val info = uiState.updateInfo ?: return
         viewModelScope.launch {
             uiState = uiState.copy(downloadProgress = 0)
-            val res = AppUpdater.downloadAndInstallApk(getApplication(), info.apkDownloadUrl) { pct ->
+            val res = AppUpdater.downloadAndInstallApk(
+                context = getApplication(),
+                apkDownloadUrl = info.apkDownloadUrl,
+                versionName = info.versionName
+            ) { pct ->
                 uiState = uiState.copy(downloadProgress = pct)
             }
             res.onSuccess { msg ->

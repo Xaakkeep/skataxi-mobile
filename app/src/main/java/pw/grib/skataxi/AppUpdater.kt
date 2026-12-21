@@ -12,6 +12,14 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.database.Cursor
+import android.os.Environment
+import kotlinx.coroutines.delay
+
 
 data class AppUpdateInfo(
     val versionCode: Int,
@@ -114,9 +122,11 @@ object AppUpdater {
             }
         }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     suspend fun downloadAndInstallApk(
         context: Context,
-        apkAssetUrl: String,
+        apkDownloadUrl: String,
+        versionName: String = "update",
         onProgress: (Int) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
@@ -133,50 +143,87 @@ object AppUpdater {
                 )
             }
 
-            val url = URL(apkAssetUrl)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/octet-stream")
+            val appCtx = context.applicationContext
+            val fileName = "skataxi_${versionName}.apk"
+            val destFile = File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+            if (destFile.exists()) destFile.delete()
 
-                instanceFollowRedirects = true
-                connectTimeout = 8000
-                readTimeout = 30000
-            }
+            val dm = appCtx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(apkDownloadUrl))
+                .setTitle("Обновление SKA Taxi v$versionName")
+                .setDescription("Загрузка новой версии...")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationInExternalFilesDir(appCtx, Environment.DIRECTORY_DOWNLOADS, fileName)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
 
-            if (conn.responseCode != 200) {
-                return@withContext Result.failure(Exception("Ошибка скачивания APK (код ${conn.responseCode})"))
-            }
+            val downloadId = dm.enqueue(request)
 
-            val totalBytes = conn.contentLength
-            val apkFile = File(context.cacheDir, "github_update.apk")
-            conn.inputStream.use { input ->
-                apkFile.outputStream().use { output ->
-                    val buf = ByteArray(8192)
-                    var downloaded = 0L
-                    var read: Int
-                    while (input.read(buf).also { read = it } != -1) {
-                        output.write(buf, 0, read)
-                        downloaded += read
-                        if (totalBytes > 0) {
-                            onProgress(((downloaded * 100) / totalBytes).toInt())
+            // Системный ресивер сработает сам, даже если экран выключен
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+                    if (id == downloadId) {
+                        runCatching { appCtx.unregisterReceiver(this) }
+                        val uri = dm.getUriForDownloadedFile(downloadId)
+                        if (uri != null) {
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            appCtx.startActivity(installIntent)
                         }
                     }
                 }
             }
 
-            val apkUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appCtx.registerReceiver(
+                    receiver,
+                    IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                    Context.RECEIVER_EXPORTED
+                )
+            } else {
+                appCtx.registerReceiver(
+                    receiver,
+                    IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+                )
+            }
 
-            withContext(Dispatchers.Main) {
-                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Опрос прогресса для UI, пока экран включён
+            var finished = false
+            while (!finished) {
+                val query = DownloadManager.Query().setFilterById(downloadId)
+                val cursor: Cursor? = dm.query(query)
+                if (cursor != null && cursor.moveToFirst()) {
+                    val statusIdx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    val downloadedIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+
+                    val status = if (statusIdx >= 0) cursor.getInt(statusIdx) else DownloadManager.STATUS_FAILED
+                    val downloaded = if (downloadedIdx >= 0) cursor.getLong(downloadedIdx) else 0L
+                    val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else -1L
+                    cursor.close()
+
+                    if (total > 0) {
+                        onProgress(((downloaded * 100) / total).toInt().coerceIn(0, 100))
+                    }
+
+                    when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            onProgress(100)
+                            finished = true
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            runCatching { appCtx.unregisterReceiver(receiver) }
+                            return@withContext Result.failure(Exception("Ошибка загрузки файла"))
+                        }
+                    }
+                } else {
+                    cursor?.close()
+                    finished = true
                 }
-                context.startActivity(installIntent)
+                if (!finished) delay(400)
             }
 
             Result.success("Запуск установки...")
@@ -184,4 +231,5 @@ object AppUpdater {
             Result.failure(Exception("Ошибка установки APK: ${e.message}"))
         }
     }
+
 }
