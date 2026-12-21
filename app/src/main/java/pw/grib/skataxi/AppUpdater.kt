@@ -137,9 +137,7 @@ object AppUpdater {
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/octet-stream")
-                if (GITHUB_TOKEN.isNotBlank()) {
-                    setRequestProperty("Authorization", "Bearer $GITHUB_TOKEN")
-                }
+
                 instanceFollowRedirects = true
                 connectTimeout = 8000
                 readTimeout = 30000
