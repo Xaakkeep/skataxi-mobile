@@ -85,6 +85,16 @@ fun AdminDrawerContent(
                 }
             )
 
+            DrawerMenuItem(
+                icon = "⭐",
+                title = "Доп. рейс",
+                subtitle = "Создать разовый выезд / такси",
+                onClick = {
+                    onCloseDrawer()
+                    vm.openAdminSheet("custom_slot")
+                }
+            )
+
             if (role == "superadmin") {
                 DrawerMenuItem(
                     icon = "⚙",
@@ -154,6 +164,7 @@ fun AdminSheetsHost(vm: TaxiViewModel) {
             "logs" -> LogsSheetContent(vm)
             "employees" -> EmployeesSheetContent(vm)
             "staff" -> StaffSheetContent(vm)
+            "custom_slot" -> CustomSlotSheetContent(vm)
             "quick_book" -> QuickBookSheetContent(vm)
         }
     }
@@ -449,6 +460,74 @@ private fun QuickBookSheetContent(vm: TaxiViewModel) {
                 if (sId != null && empName.isNotBlank()) {
                     vm.bookSlot(sId, empName)
                     vm.closeAdminSheet()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomSlotSheetContent(vm: TaxiViewModel) {
+    val state = vm.uiState
+    val p = LocalSkaPalette.current
+    var dateStr by remember { mutableStateOf(state.selectedDate) }
+    var timeStr by remember { mutableStateOf("08:30") }
+    var direction by remember { mutableStateOf("") }
+    var passenger by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("⭐ Добавить доп. рейс", color = p.text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(
+            "Для разовых поездок (например: 08:30 из Лисьего носа или 10:15 от Работы до Беговой).",
+            color = p.muted,
+            fontSize = 12.sp
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = dateStr,
+                onValueChange = { dateStr = it },
+                label = { Text("Дата (ГГГГ-ММ-ДД)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = timeStr,
+                onValueChange = { timeStr = it },
+                label = { Text("Время (ЧЧ:ММ)") },
+                singleLine = true,
+                modifier = Modifier.width(130.dp)
+            )
+        }
+
+        OutlinedTextField(
+            value = direction,
+            onValueChange = { direction = it },
+            label = { Text("Маршрут / направление") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        OutlinedTextField(
+            value = passenger,
+            onValueChange = { passenger = it },
+            label = { Text("Сразу записать сотрудника (необязательно)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        SkaPrimaryButton(
+            text = "Создать рейс",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                if (dateStr.isNotBlank() && timeStr.isNotBlank() && direction.isNotBlank()) {
+                    vm.adminCreateCustomSlot(dateStr, timeStr, direction, passenger)
                 }
             }
         )

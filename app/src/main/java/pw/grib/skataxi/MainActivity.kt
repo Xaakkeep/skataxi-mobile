@@ -510,7 +510,9 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                             onMarkArrived = { vehId -> arrivedTarget = vehId },
                             onRemoveVehicle = { vehId -> vm.removeVehicle(vehId) },
                             onRequestYago = { sg -> yagoReqShift = sg },
-                            onResolveYago = { reqId -> vm.resolveYagoRequest(reqId) }
+                            onResolveYago = { reqId -> vm.resolveYagoRequest(reqId) },
+                            onDeleteCustomSlot = { slotId -> vm.adminDeleteCustomSlot(slotId) }
+
                         )
                     }
                 }
@@ -798,7 +800,8 @@ fun ShiftCard(
     onMarkArrived: (Int) -> Unit,
     onRemoveVehicle: (Int) -> Unit,
     onRequestYago: (String) -> Unit,
-    onResolveYago: (Int) -> Unit
+    onResolveYago: (Int) -> Unit,
+    onDeleteCustomSlot: (Int) -> Unit
 ) {
     val p = LocalSkaPalette.current
     val role = state.session?.role ?: ""
@@ -817,32 +820,50 @@ fun ShiftCard(
         border = BorderStroke(1.dp, p.border)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val isCustom = shift.shiftGroup.startsWith("custom_")
+            val titleText = if (isCustom && shift.slots.isNotEmpty()) {
+                "⭐ Доп. рейс · Выезд ${shift.slots[0].departureTime}"
+            } else {
+                SHIFT_TITLES[shift.shiftGroup] ?: shift.shiftGroup
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = SHIFT_TITLES[shift.shiftGroup] ?: shift.shiftGroup,
+                    text = titleText,
                     color = p.text,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.5.sp
+                    fontSize = 14.5.sp,
+                    modifier = Modifier.weight(1f)
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (shift.needsExtraCar) p.amberSoft else p.slotBg)
-                        .border(1.dp, if (shift.needsExtraCar) p.amber.copy(alpha = 0.5f) else p.border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = badgeText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (shift.needsExtraCar) p.amber else p.muted
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (shift.needsExtraCar) p.amberSoft else p.slotBg)
+                            .border(1.dp, if (shift.needsExtraCar) p.amber.copy(alpha = 0.5f) else p.border, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (shift.needsExtraCar) p.amber else p.muted
+                        )
+                    }
+                    if (isCustom && isRecOrAdmin && shift.slots.isNotEmpty()) {
+                        SkaPillButton(
+                            text = "🗑",
+                            accentColor = p.red,
+                            onClick = { onDeleteCustomSlot(shift.slots[0].id) }
+                        )
+                    }
                 }
             }
+
 // Активные запросы 2-й машины Ya.Go
             val reqs = state.schedule?.yagoRequests?.filter { it.shiftGroup == shift.shiftGroup }.orEmpty()
             reqs.forEach { req ->

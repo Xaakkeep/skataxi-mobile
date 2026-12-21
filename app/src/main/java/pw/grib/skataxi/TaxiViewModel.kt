@@ -162,6 +162,8 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
             if (shiftGroup.startsWith("morning_")) {
                 return "🔒 Закрыто с 21:00 накануне"
             }
+            if (shiftGroup.startsWith("custom_")) return "🔒 Запись через ресепшен"
+
         }
         if (selDate == nowDate.plusDays(1) && shiftGroup.startsWith("morning_") && !nowTime.isBefore(LocalTime.of(21, 0))) {
             return "🔒 Закрыто с 21:00"
@@ -501,6 +503,38 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
             loadSchedule(silent = true)
         }
     }
+
+    fun adminCreateCustomSlot(date: String, time: String, direction: String, passenger: String) {
+        viewModelScope.launch {
+            val code = api.createCustomSlot(
+                CreateCustomSlotReq(
+                    rideDate = date,
+                    departureTime = time.trim(),
+                    direction = direction.trim(),
+                    passengerName = passenger.trim().ifBlank { null },
+                    deviceToken = uiState.prefs.deviceToken
+                ),
+                adminPin = uiState.prefs.adminPin
+            )
+            if (code == 201) {
+                uiState = uiState.copy(selectedDate = date, activeAdminSheet = null, toastMessage = "Доп. рейс создан")
+                loadSchedule()
+            } else {
+                uiState = uiState.copy(toastMessage = "Ошибка создания рейса: HTTP $code")
+            }
+        }
+    }
+
+    fun adminDeleteCustomSlot(slotId: Int) {
+        viewModelScope.launch {
+            val code = api.deleteCustomSlot(slotId, uiState.prefs.adminPin)
+            if (code == 204) {
+                uiState = uiState.copy(toastMessage = "Доп. рейс удалён")
+                loadSchedule(silent = true)
+            }
+        }
+    }
+
 
 
 }

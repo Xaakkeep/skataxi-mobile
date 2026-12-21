@@ -330,4 +330,26 @@ class ApiClient {
             client.newCall(req).execute().use { it.code }
         }
 
+    suspend fun createCustomSlot(bodyObj: CreateCustomSlotReq, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val payload = json.encodeToString(bodyObj)
+            val req = Request.Builder()
+                .url("$BASE_URL/api/admin/slots")
+                .post(payload.toRequestBody(mediaJson))
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
+    suspend fun deleteCustomSlot(slotId: Int, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$BASE_URL/api/admin/slots/$slotId")
+                .delete()
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
+
 }

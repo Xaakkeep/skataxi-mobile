@@ -200,3 +200,12 @@ data class CreateStaffReq(
     @SerialName("plate_number") val plateNumber: String = "",
     @SerialName("pin_code") val pinCode: String
 )
+
+@Serializable
+data class CreateCustomSlotReq(
+    @SerialName("ride_date") val rideDate: String,
+    @SerialName("departure_time") val departureTime: String,
+    val direction: String,
+    @SerialName("passenger_name") val passengerName: String? = null,
+    @SerialName("device_token") val deviceToken: String
+)
