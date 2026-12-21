@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1037930853048",
+    "project_id": "ska-taxi",
+    "storage_bucket": "ska-taxi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037930853048:android:a62e10de45acfff697fa4d",
+        "android_client_info": {
+          "package_name": "pw.grib.skataxi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKpV9CzaV_Ap39BAFBRZOxRcU2ZWMRgNs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

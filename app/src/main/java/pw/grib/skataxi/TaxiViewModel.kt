@@ -61,6 +61,12 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             loadSchedule()
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+                viewModelScope.launch {
+                    api.registerFcmToken(fcmToken, uiState.prefs.deviceToken, uiState.prefs.employeeId)
+                }
+            }
+
             AppUpdater.checkUpdate(app).onSuccess { info ->
                 if (info.hasUpdate) {
                     uiState = uiState.copy(updateInfo = info)
@@ -205,6 +211,12 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
                     toastMessage = "Профиль сохранён: ${resp.fullName}"
                 )
                 loadSchedule(silent = true)
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+                    viewModelScope.launch {
+                        api.registerFcmToken(fcmToken, uiState.prefs.deviceToken, uiState.prefs.employeeId)
+                    }
+                }
+
             }.onFailure { err ->
                 val msg = if (err.message == "WRONG_PIN") {
                     "Эта фамилия уже занята другим PIN-кодом"

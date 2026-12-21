@@ -227,4 +227,17 @@ class ApiClient {
                 .build()
             client.newCall(req).execute().use { it.code }
         }
+
+    suspend fun registerFcmToken(fcmToken: String, deviceToken: String, employeeId: Int?) =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val empJson = employeeId?.toString() ?: "null"
+                val payload = """{"fcm_token":"$fcmToken","device_token":"$deviceToken","employee_id":$empJson}"""
+                val req = Request.Builder()
+                    .url("$BASE_URL/api/fcm/register")
+                    .post(payload.toRequestBody(mediaJson))
+                    .build()
+                client.newCall(req).execute().close()
+            }
+        }
 }
