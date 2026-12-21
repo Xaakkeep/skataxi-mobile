@@ -499,7 +499,7 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                             onBookClick = { slotId ->
                                 if (isRecOrAdmin) bookSlotTarget = slotId else vm.bookSlot(slotId)
                             },
-                            onEditBooking = { id, txt -> editBookingTarget = id to txt },
+                            onEditBooking = { id, txt -> editBookingTarget = id to txt.removeSuffix(" [R]") },
                             onDeleteBooking = { id -> deleteBookingTarget = id },
                             onToggleSms = { id -> vm.toggleYandexSms(id) },
                             onReportNoShow = { id -> vm.reportNoShow(id) },
@@ -955,14 +955,38 @@ fun ShiftCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${idx + 1}. ${b.displayText}",
-                                            color = p.text,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (isMine) FontWeight.Bold else FontWeight.Medium
-                                        )
+                                        val isRecAdded = b.displayText.endsWith(" [R]")
+                                        val cleanName = if (isRecAdded) b.displayText.dropLast(4) else b.displayText
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}. $cleanName",
+                                                color = p.text,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (isMine) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                            if (isRecAdded) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(p.accentSoft)
+                                                        .border(1.dp, p.accent.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "R",
+                                                        color = p.accent,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    )
+                                                }
+                                            }
+                                        }
                                         val subParts = buildList {
-                                            if (b.bookedAt.isNotBlank()) add(b.bookedAt)
+
+                                        if (b.bookedAt.isNotBlank()) add(b.bookedAt)
                                             if (canEdit) add("правка")
                                         }
                                         if (subParts.isNotEmpty()) {
