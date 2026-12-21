@@ -943,11 +943,15 @@ fun ShiftCard(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isMine) p.accentSoft else Color.Transparent)
-                                    .border(1.dp, if (isMine) p.accent.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (isMine) p.accentSoft else p.card.copy(alpha = 0.72f))
+                                    .border(
+                                        1.dp,
+                                        if (isMine) p.accent.copy(alpha = 0.55f) else p.border,
+                                        RoundedCornerShape(9.dp)
+                                    )
                                     .clickable(enabled = canEdit) { onEditBooking(b.id, b.displayText) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -957,15 +961,18 @@ fun ShiftCard(
                                     Column(modifier = Modifier.weight(1f)) {
                                         val isRecAdded = b.displayText.endsWith(" [R]")
                                         val cleanName = if (isRecAdded) b.displayText.dropLast(4) else b.displayText
+
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Text(
                                                 text = "${idx + 1}. $cleanName",
                                                 color = p.text,
                                                 fontSize = 13.sp,
-                                                fontWeight = if (isMine) FontWeight.Bold else FontWeight.Medium
+                                                fontWeight = if (isMine) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             if (isRecAdded) {
                                                 Box(
@@ -983,25 +990,45 @@ fun ShiftCard(
                                                     )
                                                 }
                                             }
+                                            if (b.bookedAt.isNotBlank()) {
+                                                Text(
+                                                    text = "· ${b.bookedAt}",
+                                                    color = p.muted,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
-                                        val subParts = buildList {
 
-                                        if (b.bookedAt.isNotBlank()) add(b.bookedAt)
-                                            if (canEdit) add("правка")
-                                        }
-                                        if (subParts.isNotEmpty()) {
-                                            Text(
-                                                text = subParts.joinToString(" · "),
-                                                color = p.muted,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                        if (b.hasYandexSms) {
-                                            Text("🚕 Ya.Go СМС", color = p.amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        if (canEdit || b.hasYandexSms) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            ) {
+                                                if (b.hasYandexSms) {
+                                                    Text(
+                                                        text = "🚕 Ya.Go СМС",
+                                                        color = p.amber,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                                if (canEdit) {
+                                                    Text(
+                                                        text = "✎ нажми для правки",
+                                                        color = p.muted,
+                                                        fontSize = 10.5.sp
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         if (isRecOrAdmin) {
                                             SkaPillButton(
                                                 text = "Ya.Go",
@@ -1040,6 +1067,7 @@ fun ShiftCard(
                                 }
                             }
                         }
+
                     }
 // Назначенные машины
                     slot.vehicles.forEach { v ->
