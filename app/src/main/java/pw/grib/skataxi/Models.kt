@@ -151,3 +151,52 @@ data class CreateYagoReq(
 data class NoShowReq(
     @SerialName("booking_id") val bookingId: Int
 )
+
+@Serializable
+data class TripLogDto(
+    val id: Int,
+    @SerialName("event_type") val eventType: String,
+    @SerialName("ride_date") val rideDate: String,
+    @SerialName("slot_time") val slotTime: String,
+    val direction: String,
+    @SerialName("driver_name") val driverName: String? = null,
+    @SerialName("employee_name") val employeeName: String? = null,
+    @SerialName("passengers_count") val passengersCount: Int = 0,
+    @SerialName("passengers_list") val passengersList: String? = null,
+    @SerialName("is_penalty") val isPenalty: Boolean = false,
+    @SerialName("recorded_by") val recordedBy: String = "",
+    val notes: String? = null
+)
+
+@Serializable
+data class LogsResponse(
+    val logs: List<TripLogDto> = emptyList(),
+    @SerialName("yago_count") val yagoCount: Int = 0,
+    @SerialName("penalty_count") val penaltyCount: Int = 0
+)
+
+@Serializable
+data class EmployeeDto(
+    val id: Int,
+    @SerialName("full_name") val fullName: String,
+    @SerialName("pin_code") val pinCode: String
+)
+
+@Serializable
+data class StaffFullDto(
+    val id: Int,
+    val role: String,
+    val name: String,
+    @SerialName("car_model") val carModel: String = "",
+    @SerialName("plate_number") val plateNumber: String = "",
+    @SerialName("pin_code") val pinCode: String
+)
+
+@Serializable
+data class CreateStaffReq(
+    val role: String,
+    val name: String,
+    @SerialName("car_model") val carModel: String = "",
+    @SerialName("plate_number") val plateNumber: String = "",
+    @SerialName("pin_code") val pinCode: String
+)

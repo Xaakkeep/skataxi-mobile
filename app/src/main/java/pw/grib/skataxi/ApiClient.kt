@@ -240,4 +240,94 @@ class ApiClient {
                 client.newCall(req).execute().close()
             }
         }
+
+    suspend fun getLogs(adminPin: String, query: String = ""): Result<LogsResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = if (query.isBlank()) "$BASE_URL/api/admin/logs"
+                else "$BASE_URL/api/admin/logs?driver_name=$query"
+                val req = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("X-Admin-Pin", adminPin)
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    json.decodeFromString<LogsResponse>(resp.body?.string() ?: error("Empty"))
+                }
+            }
+        }
+
+    suspend fun getEmployees(adminPin: String): Result<List<EmployeeDto>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("$BASE_URL/api/superadmin/employees")
+                    .get()
+                    .header("X-Admin-Pin", adminPin)
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    json.decodeFromString<List<EmployeeDto>>(resp.body?.string() ?: error("Empty"))
+                }
+            }
+        }
+
+    suspend fun createEmployee(fullName: String, pinCode: String, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val payload = json.encodeToString(EmployeeAuthReq(fullName, pinCode))
+            val req = Request.Builder()
+                .url("$BASE_URL/api/superadmin/employees")
+                .post(payload.toRequestBody(mediaJson))
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
+    suspend fun deleteEmployee(id: Int, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$BASE_URL/api/superadmin/employees/$id")
+                .delete()
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
+    suspend fun getStaff(adminPin: String): Result<List<StaffFullDto>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("$BASE_URL/api/superadmin/staff")
+                    .get()
+                    .header("X-Admin-Pin", adminPin)
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    json.decodeFromString<List<StaffFullDto>>(resp.body?.string() ?: error("Empty"))
+                }
+            }
+        }
+
+    suspend fun createStaff(bodyObj: CreateStaffReq, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val payload = json.encodeToString(bodyObj)
+            val req = Request.Builder()
+                .url("$BASE_URL/api/superadmin/staff")
+                .post(payload.toRequestBody(mediaJson))
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
+    suspend fun deleteStaff(id: Int, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$BASE_URL/api/superadmin/staff/$id")
+                .delete()
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
 }

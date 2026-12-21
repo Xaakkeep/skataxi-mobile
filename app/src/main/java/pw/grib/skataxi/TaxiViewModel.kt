@@ -28,7 +28,13 @@ data class TaxiUiState(
 
     val updateInfo: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
-    val downloadProgress: Int? = null
+    val downloadProgress: Int? = null,
+
+    val activeAdminSheet: String? = null, // "logs" | "employees" | "staff" | "quick_book"
+    val logsData: LogsResponse? = null,
+    val employeesList: List<EmployeeDto> = emptyList(),
+    val staffList: List<StaffFullDto> = emptyList()
+
 
 )
 
@@ -415,5 +421,86 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun openAdminSheet(sheet: String) {
+        uiState = uiState.copy(activeAdminSheet = sheet)
+        when (sheet) {
+            "logs" -> refreshLogs()
+            "employees" -> refreshEmployees()
+            "staff" -> refreshStaff()
+        }
+    }
+
+    fun closeAdminSheet() {
+        uiState = uiState.copy(activeAdminSheet = null)
+    }
+
+    fun refreshLogs(query: String = "") {
+        viewModelScope.launch {
+            api.getLogs(uiState.prefs.adminPin, query).onSuccess {
+                uiState = uiState.copy(logsData = it)
+            }
+        }
+    }
+
+    fun refreshEmployees() {
+        viewModelScope.launch {
+            api.getEmployees(uiState.prefs.adminPin).onSuccess {
+                uiState = uiState.copy(employeesList = it)
+            }
+        }
+    }
+
+    fun adminAddEmployee(name: String, pin: String) {
+        viewModelScope.launch {
+            val code = api.createEmployee(name.trim(), pin.trim(), uiState.prefs.adminPin)
+            if (code == 201) {
+                uiState = uiState.copy(toastMessage = "Сотрудник добавлен")
+                refreshEmployees()
+            } else {
+                uiState = uiState.copy(toastMessage = "Ошибка: такая фамилия уже есть")
+            }
+        }
+    }
+
+    fun adminRemoveEmployee(id: Int) {
+        viewModelScope.launch {
+            api.deleteEmployee(id, uiState.prefs.adminPin)
+            refreshEmployees()
+        }
+    }
+
+    fun refreshStaff() {
+        viewModelScope.launch {
+            api.getStaff(uiState.prefs.adminPin).onSuccess {
+                uiState = uiState.copy(staffList = it)
+            }
+        }
+    }
+
+    fun adminAddStaff(role: String, name: String, car: String, plate: String, pin: String) {
+        viewModelScope.launch {
+            val code = api.createStaff(
+                CreateStaffReq(role, name.trim(), car.trim(), plate.trim(), pin.trim()),
+                uiState.prefs.adminPin
+            )
+            if (code == 201) {
+                uiState = uiState.copy(toastMessage = "Добавлено")
+                refreshStaff()
+                loadSchedule(silent = true)
+            } else {
+                uiState = uiState.copy(toastMessage = "Ошибка: PIN занят")
+            }
+        }
+    }
+
+    fun adminRemoveStaff(id: Int) {
+        viewModelScope.launch {
+            api.deleteStaff(id, uiState.prefs.adminPin)
+            refreshStaff()
+            loadSchedule(silent = true)
+        }
+    }
+
 
 }

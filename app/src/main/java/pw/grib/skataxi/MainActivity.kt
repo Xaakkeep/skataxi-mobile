@@ -41,6 +41,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.launch
 
 
 
@@ -106,7 +107,7 @@ private val LightSkaPalette = SkaPalette(
 
     )
 
-private val LocalSkaPalette = staticCompositionLocalOf { DarkSkaPalette }
+val LocalSkaPalette = staticCompositionLocalOf { DarkSkaPalette }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -265,6 +266,9 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
     val isStaff = state.session != null
     val isRecOrAdmin = role == "reception" || role == "superadmin"
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+
     val hasMorningBooking = remember(state.schedule, state.prefs) {
         state.schedule?.shifts?.filter { it.period == "morning" }?.any { sh ->
             sh.slots.any { sl ->
@@ -287,198 +291,233 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
         } == true
     }
 
-    Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-        // 1. Шапка как на сайте
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🚐 SKA Taxi", color = p.text, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (state.wsOnline) p.green else p.red)
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = isRecOrAdmin,
+        drawerContent = {
+            if (isRecOrAdmin) {
+                AdminDrawerContent(
+                    vm = vm,
+                    onCloseDrawer = { drawerScope.launch { drawerState.close() } }
                 )
             }
-
-            state.updateInfo?.let { upd ->
-                val pillText = if (state.downloadProgress != null) {
-                    "⏳ ${state.downloadProgress}%"
-                } else {
-                    "🚀 v${upd.versionName}"
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+            // 1. Шапка как на сайте
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isRecOrAdmin) {
+                        SkaPillButton(
+                            text = "☰",
+                            accentColor = p.amber,
+                            onClick = { drawerScope.launch { drawerState.open() } }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        "🚐 SKA Taxi",
+                        color = p.text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 19.sp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (state.wsOnline) p.green else p.red)
+                    )
                 }
-                SkaPillButton(
-                    text = pillText,
-                    accentColor = p.green,
-                    onClick = { vm.openUpdateDialog() }
-                )
-            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SkaPillButton(text = "📖 Правила", onClick = { vm.openRulesDialog() })
+                state.updateInfo?.let { upd ->
+                    val pillText = if (state.downloadProgress != null) {
+                        "⏳ ${state.downloadProgress}%"
+                    } else {
+                        "🚀 v${upd.versionName}"
+                    }
+                    SkaPillButton(
+                        text = pillText,
+                        accentColor = p.green,
+                        onClick = { vm.openUpdateDialog() }
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SkaPillButton(text = "📖 Правила", onClick = { vm.openRulesDialog() })
+                    SkaPillButton(
+                        text = if (state.prefs.themeMode == "light") "🌙" else "☀️",
+                        onClick = { vm.toggleTheme() }
+                    )
+                }
+            }
+            // 2. Панель входа сотрудника и персонала
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 SkaPillButton(
-                    text = if (state.prefs.themeMode == "light") "🌙" else "☀️",
-                    onClick = { vm.toggleTheme() }
+                    text = "👤 " + state.prefs.userName.ifBlank { "Указать фамилию ✎" },
+                    onClick = { vm.openNameDialog() },
+                    active = state.prefs.userName.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
+                SkaPillButton(
+                    text = if (isStaff) "🔑 ${state.session.name} (Выйти)" else "🔑 Вход по PIN",
+                    onClick = { if (isStaff) vm.logoutStaff() else vm.openPinDialog() },
+                    active = isStaff,
+                    accentColor = if (isStaff) p.amber else null
                 )
             }
-        }
-// 2. Панель входа сотрудника и персонала
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SkaPillButton(
-                text = "👤 " + state.prefs.userName.ifBlank { "Указать фамилию ✎" },
-                onClick = { vm.openNameDialog() },
-                active = state.prefs.userName.isNotBlank(),
-                modifier = Modifier.weight(1f)
-            )
-            SkaPillButton(
-                text = if (isStaff) "🔑 ${state.session.name} (Выйти)" else "🔑 Вход по PIN",
-                onClick = { if (isStaff) vm.logoutStaff() else vm.openPinDialog() },
-                active = isStaff,
-                accentColor = if (isStaff) p.amber else null
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-// 3. Лента дат
-        val dateItems = remember {
-            val today = LocalDate.now()
-            val ru = Locale.forLanguageTag("ru")
-            (0..5).map { offset ->
-                val d = today.plusDays(offset.toLong())
-                val ddmm = "%02d.%02d".format(d.dayOfMonth, d.monthValue)
-                val label = when (offset) {
-                    0 -> "Сегодня $ddmm"
-                    1 -> "Завтра $ddmm"
-                    else -> "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, ru)} $ddmm"
+            Spacer(Modifier.height(10.dp))
+            // 3. Лента дат
+            val dateItems = remember {
+                val today = LocalDate.now()
+                val ru = Locale.forLanguageTag("ru")
+                (0..5).map { offset ->
+                    val d = today.plusDays(offset.toLong())
+                    val ddmm = "%02d.%02d".format(d.dayOfMonth, d.monthValue)
+                    val label = when (offset) {
+                        0 -> "Сегодня $ddmm"
+                        1 -> "Завтра $ddmm"
+                        else -> "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, ru)} $ddmm"
+                    }
+                    d.toString() to label
                 }
-                d.toString() to label
             }
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(dateItems) { (iso, label) ->
-                val selected = state.selectedDate == iso
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(dateItems) { (iso, label) ->
+                    val selected = state.selectedDate == iso
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (selected) p.accent else p.card)
+                            .border(
+                                1.dp,
+                                if (selected) p.accent else p.border,
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable { vm.selectDate(iso) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) p.onAccent else p.text,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // 4. Сегментный переключатель Утро / Вечер (как в мобильном вебе)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(p.card)
+                    .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val isMorn = state.mobileTab == "morning"
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) p.accent else p.card)
-                        .border(1.dp, if (selected) p.accent else p.border, RoundedCornerShape(999.dp))
-                        .clickable { vm.selectDate(iso) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (isMorn) p.accent else Color.Transparent)
+                        .clickable { vm.selectTab("morning") }
+                        .padding(vertical = 8.dp)
                 ) {
                     Text(
-                        text = label,
-                        color = if (selected) p.onAccent else p.text,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        "☀ Утро (На работу)",
+                        color = if (isMorn) p.onAccent else p.muted,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (!isMorn) p.accent else Color.Transparent)
+                        .clickable { vm.selectTab("evening") }
+                        .padding(vertical = 8.dp)
+                ) {
+                    Text(
+                        "🌙 Вечер (С работы)",
+                        color = if (!isMorn) p.onAccent else p.muted,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp
                     )
                 }
             }
-        }
-        Spacer(Modifier.height(10.dp))
-// 4. Сегментный переключатель Утро / Вечер (как в мобильном вебе)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(p.card)
-                .border(1.dp, p.border, RoundedCornerShape(12.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            val isMorn = state.mobileTab == "morning"
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isMorn) p.accent else Color.Transparent)
-                    .clickable { vm.selectTab("morning") }
-                    .padding(vertical = 8.dp)
-            ) {
+            if (state.errorMessage != null) {
                 Text(
-                    "☀ Утро (На работу)",
-                    color = if (isMorn) p.onAccent else p.muted,
-                    fontWeight = FontWeight.Bold,
+                    text = state.errorMessage,
+                    color = p.red,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     fontSize = 12.5.sp
                 )
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (!isMorn) p.accent else Color.Transparent)
-                    .clickable { vm.selectTab("evening") }
-                    .padding(vertical = 8.dp)
-            ) {
-                Text(
-                    "🌙 Вечер (С работы)",
-                    color = if (!isMorn) p.onAccent else p.muted,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp
-                )
-            }
-        }
-        if (state.errorMessage != null) {
-            Text(
-                text = state.errorMessage,
-                color = p.red,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                fontSize = 12.5.sp
-            )
-        }
-// 5. Карточки рейсов
-        val filteredShifts = state.schedule?.shifts?.filter { it.period == state.mobileTab }.orEmpty()
-        if (state.isLoading && filteredShifts.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = p.accent)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(filteredShifts, key = { it.shiftGroup }) { shift ->
-                    ShiftCard(
-                        shift = shift,
-                        state = state,
-                        alreadyBookedPeriod = if (shift.period == "morning") hasMorningBooking else hasEveningBooking,
-                        lockReason = vm.getLockReason(shift.shiftGroup),
-                        onBookClick = { slotId ->
-                            if (isRecOrAdmin) bookSlotTarget = slotId else vm.bookSlot(slotId)
-                        },
-                        onEditBooking = { id, txt -> editBookingTarget = id to txt },
-                        onDeleteBooking = { id -> deleteBookingTarget = id },
-                        onToggleSms = { id -> vm.toggleYandexSms(id) },
-                        onReportNoShow = { id -> vm.reportNoShow(id) },
-                        onAssignDriver = { slotId, drvId -> vm.assignVehicle(slotId, drvId) },
-                        onAssignBoth = { slots, drvId -> vm.assignBothSlots(slots, drvId) },
-                        onOpenYandexNew = { slotId -> yandexInputTarget = slotId to null },
-                        onOpenYandexEdit = { vehId -> yandexInputTarget = null to vehId },
-                        onMarkArrived = { vehId -> arrivedTarget = vehId },
-                        onRemoveVehicle = { vehId -> vm.removeVehicle(vehId) },
-                        onRequestYago = { sg -> yagoReqShift = sg },
-                        onResolveYago = { reqId -> vm.resolveYagoRequest(reqId) }
-                    )
+            // 5. Карточки рейсов
+            val filteredShifts =
+                state.schedule?.shifts?.filter { it.period == state.mobileTab }.orEmpty()
+            if (state.isLoading && filteredShifts.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = p.accent)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filteredShifts, key = { it.shiftGroup }) { shift ->
+                        ShiftCard(
+                            shift = shift,
+                            state = state,
+                            alreadyBookedPeriod = if (shift.period == "morning") hasMorningBooking else hasEveningBooking,
+                            lockReason = vm.getLockReason(shift.shiftGroup),
+                            onBookClick = { slotId ->
+                                if (isRecOrAdmin) bookSlotTarget = slotId else vm.bookSlot(slotId)
+                            },
+                            onEditBooking = { id, txt -> editBookingTarget = id to txt },
+                            onDeleteBooking = { id -> deleteBookingTarget = id },
+                            onToggleSms = { id -> vm.toggleYandexSms(id) },
+                            onReportNoShow = { id -> vm.reportNoShow(id) },
+                            onAssignDriver = { slotId, drvId -> vm.assignVehicle(slotId, drvId) },
+                            onAssignBoth = { slots, drvId -> vm.assignBothSlots(slots, drvId) },
+                            onOpenYandexNew = { slotId -> yandexInputTarget = slotId to null },
+                            onOpenYandexEdit = { vehId -> yandexInputTarget = null to vehId },
+                            onMarkArrived = { vehId -> arrivedTarget = vehId },
+                            onRemoveVehicle = { vehId -> vm.removeVehicle(vehId) },
+                            onRequestYago = { sg -> yagoReqShift = sg },
+                            onResolveYago = { reqId -> vm.resolveYagoRequest(reqId) }
+                        )
+                    }
                 }
             }
         }
     }
+
 // ===== ДИАЛОГИ =====
     if (state.showUpdateDialog && state.updateInfo != null) {
         val upd = state.updateInfo
@@ -739,6 +778,7 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
             dismissButton = { TextButton(onClick = { yagoReqShift = null }) { Text("Отмена", color = p.muted) } }
         )
     }
+    AdminSheetsHost(vm)
 }
 @Composable
 fun ShiftCard(
