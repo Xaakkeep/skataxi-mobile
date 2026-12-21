@@ -74,7 +74,7 @@ data class SkaPalette(
 private val DarkSkaPalette = SkaPalette(
     bg = Color(0xFF0B1120),
     card = Color(0xFF111827),
-    slotBg = Color(0xFF0F172A),
+    slotBg = Color(0xFF080D18),
     border = Color(0xFF1E293B),
     text = Color(0xFFF1F5F9),
     muted = Color(0xFF94A3B8),
@@ -922,7 +922,7 @@ fun ShiftCard(
                     ) {
                         Text(
                             text = "${slot.departureTime} ${slot.direction}",
-                            color = p.text,
+                            color = p.accent,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
@@ -940,14 +940,19 @@ fun ShiftCard(
                             val isMine = (state.prefs.employeeId != null && b.employeeId == state.prefs.employeeId) ||
                                     b.deviceToken == state.prefs.deviceToken
                             val canEdit = isStaff || (isMine && !isClosed)
+                            val rowBg = when {
+                                isMine -> p.accentSoft
+                                p.bg == Color(0xFF0B1120) -> Color(0xFF1A2538)
+                                else -> Color(0xFFE2E8F0).copy(alpha = 0.5f)
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(9.dp))
-                                    .background(if (isMine) p.accentSoft else p.card.copy(alpha = 0.72f))
+                                    .background(rowBg)
                                     .border(
                                         1.dp,
-                                        if (isMine) p.accent.copy(alpha = 0.55f) else p.border,
+                                        if (isMine) p.accent.copy(alpha = 0.55f) else p.border.copy(alpha = 0.7f),
                                         RoundedCornerShape(9.dp)
                                     )
                                     .clickable(enabled = canEdit) { onEditBooking(b.id, b.displayText) }
