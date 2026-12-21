@@ -49,6 +49,17 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GITHUB_TOKEN", "\"${localProps.getProperty("GITHUB_TOKEN", "")}\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(".key/key")
+            storePassword = localProps.getProperty("KEYSTORE_PASS", "")
+            keyAlias = localProps.getProperty("KEY_ALIAS", "key0")
+            keyPassword = localProps.getProperty("KEY_PASS", "")
+
+        }
     }
 
     buildTypes {
