@@ -95,7 +95,8 @@ object AppUpdater {
                         val asset = assets.getJSONObject(i)
                         val name = asset.optString("name", "")
                         if (name.endsWith(".apk", ignoreCase = true)) {
-                            apkAssetUrl = asset.optString("url", "")
+                            apkAssetUrl = asset.optString("browser_download_url", "")
+                                .ifBlank { asset.optString("url", "") }
                             break
                         }
                     }
@@ -152,6 +153,7 @@ object AppUpdater {
             val request = DownloadManager.Request(Uri.parse(apkDownloadUrl))
                 .setTitle("Обновление SKA Taxi v$versionName")
                 .setDescription("Загрузка новой версии...")
+                .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setDestinationInExternalFilesDir(appCtx, Environment.DIRECTORY_DOWNLOADS, fileName)
                 .setAllowedOverMetered(true)
