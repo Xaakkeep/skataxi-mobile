@@ -508,6 +508,7 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                             onOpenYandexNew = { slotId -> yandexInputTarget = slotId to null },
                             onOpenYandexEdit = { vehId -> yandexInputTarget = null to vehId },
                             onMarkArrived = { vehId -> arrivedTarget = vehId },
+                            onMarkDeparted = { vehId -> vm.markDeparted(vehId) },
                             onRemoveVehicle = { vehId -> vm.removeVehicle(vehId) },
                             onRequestYago = { sg -> yagoReqShift = sg },
                             onResolveYago = { reqId -> vm.resolveYagoRequest(reqId) },
@@ -798,6 +799,7 @@ fun ShiftCard(
     onOpenYandexNew: (Int) -> Unit,
     onOpenYandexEdit: (Int) -> Unit,
     onMarkArrived: (Int) -> Unit,
+    onMarkDeparted: (Int) -> Unit,
     onRemoveVehicle: (Int) -> Unit,
     onRequestYago: (String) -> Unit,
     onResolveYago: (Int) -> Unit,
@@ -1077,12 +1079,27 @@ fun ShiftCard(
 // Назначенные машины
                     slot.vehicles.forEach { v ->
                         val arrived = v.status == "arrived"
+                        val departed = v.status == "departed"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (arrived) p.greenSoft else p.card)
-                                .border(1.dp, if (arrived) p.green.copy(alpha = 0.6f) else p.border, RoundedCornerShape(10.dp))
+                                .background(
+                                    when {
+                                        arrived -> p.greenSoft
+                                        departed -> p.slotBg
+                                        else -> p.card
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    when {
+                                        arrived -> p.green.copy(alpha = 0.6f)
+                                        departed -> p.accent.copy(alpha = 0.45f)
+                                        else -> p.border
+                                    },
+                                    RoundedCornerShape(10.dp)
+                                )
                                 .padding(10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -1093,21 +1110,40 @@ fun ShiftCard(
                                     Text(v.details, fontSize = 12.sp, color = p.muted)
                                 }
                                 if (v.parkingNote.isNotBlank()) {
-                                    Text("📍 ${v.parkingNote}", fontSize = 12.sp, color = p.green, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "📍 ${v.parkingNote}",
+                                        fontSize = 12.sp,
+                                        color = if (departed) p.muted else p.green,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(if (arrived) p.greenSoft else p.slotBg)
+                                        .background(
+                                            when {
+                                                arrived -> p.greenSoft
+                                                departed -> p.accentSoft
+                                                else -> p.slotBg
+                                            }
+                                        )
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = if (arrived) "📍 НА МЕСТЕ" else "Назначен",
+                                        text = when {
+                                            departed -> "🏁 УЕХАЛ"
+                                            arrived -> "📍 НА МЕСТЕ"
+                                            else -> "Назначен"
+                                        },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (arrived) p.green else p.muted
+                                        color = when {
+                                            departed -> p.accent
+                                            arrived -> p.green
+                                            else -> p.muted
+                                        }
                                     )
                                 }
                                 val canManage = isStaff && (
@@ -1116,8 +1152,11 @@ fun ShiftCard(
                                         )
                                 if (canManage) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (!arrived) {
+                                        if (!arrived && !departed) {
                                             SkaPillButton(text = "На месте", accentColor = p.green, onClick = { onMarkArrived(v.id) })
+                                        }
+                                        if (arrived) {
+                                            SkaPillButton(text = "🏁 Уехал", accentColor = p.accent, onClick = { onMarkDeparted(v.id) })
                                         }
                                         if (v.driverType == "yandex") {
                                             SkaPillButton(text = "✎", onClick = { onOpenYandexEdit(v.id) })

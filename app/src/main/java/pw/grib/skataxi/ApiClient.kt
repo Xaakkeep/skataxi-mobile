@@ -176,6 +176,17 @@ class ApiClient {
             client.newCall(req).execute().use { it.code }
         }
 
+    suspend fun markDeparted(vehicleId: Int, adminPin: String): Int =
+        withContext(Dispatchers.IO) {
+            val payload = json.encodeToString(UpdateVehicleStatusReq("departed", null))
+            val req = Request.Builder()
+                .url("$BASE_URL/api/admin/vehicles/$vehicleId")
+                .patch(payload.toRequestBody(mediaJson))
+                .header("X-Admin-Pin", adminPin)
+                .build()
+            client.newCall(req).execute().use { it.code }
+        }
+
     suspend fun removeVehicle(vehicleId: Int, adminPin: String): Int =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()

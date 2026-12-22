@@ -350,6 +350,13 @@ class TaxiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun markDeparted(vehicleId: Int) {
+        viewModelScope.launch {
+            api.markDeparted(vehicleId, uiState.prefs.adminPin)
+            loadSchedule(silent = true)
+        }
+    }
+
     fun removeVehicle(vehicleId: Int) {
         viewModelScope.launch {
             api.removeVehicle(vehicleId, uiState.prefs.adminPin)
