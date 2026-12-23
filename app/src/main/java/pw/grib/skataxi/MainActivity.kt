@@ -259,7 +259,6 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
     var editBookingTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var deleteBookingTarget by remember { mutableStateOf<Int?>(null) }
     var yandexInputTarget by remember { mutableStateOf<Pair<Int?, Int?>?>(null) }
-    var arrivedTarget by remember { mutableStateOf<Int?>(null) }
     var yagoReqShift by remember { mutableStateOf<String?>(null) }
 
     val role = state.session?.role ?: ""
@@ -507,7 +506,7 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                             onAssignBoth = { slots, drvId -> vm.assignBothSlots(slots, drvId) },
                             onOpenYandexNew = { slotId -> yandexInputTarget = slotId to null },
                             onOpenYandexEdit = { vehId -> yandexInputTarget = null to vehId },
-                            onMarkArrived = { vehId -> arrivedTarget = vehId },
+                            onMarkArrived = { vehId -> vm.markArrived(vehId, "") },
                             onMarkDeparted = { vehId -> vm.markDeparted(vehId) },
                             onRemoveVehicle = { vehId -> vm.removeVehicle(vehId) },
                             onRequestYago = { sg -> yagoReqShift = sg },
@@ -737,27 +736,6 @@ fun TaxiAppScreen(vm: TaxiViewModel) {
                 )
             },
             dismissButton = { TextButton(onClick = { yandexInputTarget = null }) { Text("Отмена", color = p.muted) } }
-        )
-    }
-    arrivedTarget?.let { vId ->
-        var parkNote by remember { mutableStateOf("На остановке") }
-        AlertDialog(
-            containerColor = p.card,
-            onDismissRequest = { arrivedTarget = null },
-            title = { Text("Подтвердить прибытие", color = p.text, fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(value = parkNote, onValueChange = { parkNote = it }, label = { Text("Где стоит машина") }, singleLine = true)
-            },
-            confirmButton = {
-                SkaPrimaryButton(
-                    text = "📍 На месте",
-                    onClick = {
-                        vm.markArrived(vId, parkNote)
-                        arrivedTarget = null
-                    }
-                )
-            },
-            dismissButton = { TextButton(onClick = { arrivedTarget = null }) { Text("Отмена", color = p.muted) } }
         )
     }
     yagoReqShift?.let { sg ->
@@ -1133,7 +1111,7 @@ fun ShiftCard(
                                 ) {
                                     Text(
                                         text = when {
-                                            departed -> "🏁 УЕХАЛ"
+                                            departed -> "🚀 УЕХАЛ" + (if (v.updatedAtFmt.isNotBlank()) " · ${v.updatedAtFmt}" else "")
                                             arrived -> "📍 НА МЕСТЕ"
                                             else -> "Назначен"
                                         },

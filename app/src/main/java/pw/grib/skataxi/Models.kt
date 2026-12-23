@@ -66,7 +66,8 @@ data class VehicleDto(
     val title: String,
     val details: String = "",
     val status: String = "assigned",
-    @SerialName("parking_note") val parkingNote: String = ""
+    @SerialName("parking_note") val parkingNote: String = "",
+    @SerialName("updated_at_fmt") val updatedAtFmt: String = ""
 )
 
 @Serializable
